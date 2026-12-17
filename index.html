@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>APS Monthly Report</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<!-- The links in the APS Monthly Report Slack messages open here. A browser signed in to several Google accounts often
+     gets an error from script.google.com, so this page asks the control center for the content without any Google
+     sign-in and shows it. The part after # says which page; it is not sent to this site. There is no data here. -->
+<style>:root{color-scheme:light dark}body{font:17px/1.55 system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px}button{font:inherit;font-weight:700;padding:10px 22px;border:0;border-radius:8px;background:#0c7a3a;color:#fff;cursor:pointer}</style>
+</head><body>
+<p id="msg" role="status">Opening… / 開いています…</p>
+<button id="again" hidden>Try again / もう一度</button>
+<noscript><p>Turn on JavaScript to see this page.</p></noscript>
+<script>{
+const API = 'https://script.google.com/macros/s/AKfycbxtxSsjktHx5Y4Zwjr82SMzvifCIAN4y5ORVTOZTBENzxynKx0MRJwVjtFaWAhLT4tA/exec';
+// credentials: 'omit' is the point: no Google account of the browser takes part.
+const ask = async (url, body) => {
+  const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', method: body ? 'POST' : 'GET', body: body && JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'error');
+  return j;
+};
+// The pages call the control center with google.script.run when Google serves them. Here the same calls go by fetch.
+const runner = (ok, fail) => new Proxy({}, { get: (_, name) =>
+  name === 'withSuccessHandler' ? (f) => runner(f, fail)
+    : name === 'withFailureHandler' ? (f) => runner(ok, f)
+      : (...args) => { ask(API, { action: 'page', fn: name, args }).then((j) => ok && ok(j.result), (e) => fail && fail(e)); } });
+window.google = { script: { get run() { return runner(); } } };
+const open = async () => {
+  const msg = document.getElementById('msg'), again = document.getElementById('again');
+  again.hidden = true; msg.textContent = 'Opening… / 開いています…';
+  try {
+    const q = new URLSearchParams(location.hash.slice(1));
+    if (!q.get('page')) q.set('page', 'run');
+    q.set('as', 'json');
+    const { html } = await ask(API + '?' + q);
+    document.open(); document.write(html); document.close();
+    addEventListener('hashchange', () => location.reload());
+  } catch (e) {
+    msg.textContent = 'The page could not be opened. Check your internet connection and try again. / ページを開けませんでした。接続を確認して、もう一度お試しください。';
+    again.hidden = false;
+  }
+};
+document.getElementById('again').onclick = open;
+open();
+}</script>
+</body></html>
